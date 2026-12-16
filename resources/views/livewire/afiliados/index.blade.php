@@ -413,6 +413,7 @@
                                         <span class="text-xs text-zinc-400">
                                             Solo consulta
                                         </span>
+                                    @endif
                                     @endcan
                                 </div>
                             </td>
