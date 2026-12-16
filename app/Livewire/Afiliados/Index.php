@@ -117,14 +117,6 @@ class Index extends Component
                 'integer',
                 Rule::exists('grupos', 'id')->where('team_id', $teamId),
             ],
-            'numeroSocio' => [
-                'nullable',
-                'string',
-                'max:30',
-                Rule::unique('afiliados', 'numero_socio')
-                    ->where('team_id', $teamId)
-                    ->ignore($this->editandoId),
-            ],
             'nombreCompleto' => ['required', 'string', 'max:180'],
             'ci' => [
                 'nullable',
@@ -156,7 +148,6 @@ class Index extends Component
         $datos = [
             'team_id' => $teamId,
             'grupo_id' => $this->grupoId === '' ? null : (int) $this->grupoId,
-            'numero_socio' => trim($this->numeroSocio) ?: null,
             'nombre_completo' => trim($this->nombreCompleto),
             'ci' => trim($this->ci) ?: null,
             'telefono' => trim($this->telefono) ?: null,
@@ -207,10 +198,62 @@ class Index extends Component
             ]);
         }
 
+        DB::transaction(function () use ($teamId, $datos) {
+
+    // Bloquear la cooperativa durante la asignación.
+    $team = DB::table('teams')
+        ->where('id', $teamId)
+        ->lockForUpdate()
+        ->first();
+
+    abort_if($team === null, 404);
+
+    // Crear el contador si todavía no existe.
+    DB::table('numeradores_socio')->insertOrIgnore([
+        'team_id' => $teamId,
+        'ultimo_numero' => 0,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $ultimo = (int) DB::table('numeradores_socio')
+        ->where('team_id', $teamId)
+        ->value('ultimo_numero');
+
+    // Tener en cuenta números asignados anteriormente.
+    $maxExistente = (int) DB::table('afiliados')
+        ->where('team_id', $teamId)
+        ->whereRaw("numero_socio ~ '^[0-9]+$'")
+        ->selectRaw(
+            'COALESCE(MAX(numero_socio::bigint), 0) AS maximo'
+        )
+        ->value('maximo');
+
+    $siguiente = max($ultimo, $maxExistente) + 1;
+
+    $numeroSocio = str_pad(
+        (string) $siguiente,
+        4,
+            '0',
+            STR_PAD_LEFT
+        );
+
+        // Registrar al afiliado con su número automático.
         Afiliado::create([
             ...$datos,
-            'fecha_ingreso' => now('America/La_Paz')->toDateString(),
+            'numero_socio' => $numeroSocio,
+            'fecha_ingreso' => $this->fechaIngreso,
         ]);
+
+        // Actualizar el último número asignado.
+        DB::table('numeradores_socio')
+            ->where('team_id', $teamId)
+            ->update([
+                'ultimo_numero' => $siguiente,
+                'updated_at' => now(),
+            ]);
+
+    }, 3);
 
         session()->flash(
             'mensaje',

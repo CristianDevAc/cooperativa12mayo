@@ -90,9 +90,17 @@
                             Número de socio
                         </label>
 
-                        <input type="text" wire:model="numeroSocio"
-                            placeholder="Ejemplo: 001"
-                            class="w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-zinc-900 dark:border-zinc-600 dark:bg-zinc-800 dark:text-white">
+                        <input
+                            type="text"
+                            wire:model="numeroSocio"
+                            readonly
+                            placeholder="Se asignará automáticamente"
+                            class="w-full rounded-xl border border-zinc-300 bg-zinc-100 px-4 py-3 text-zinc-900 dark:border-zinc-600 dark:bg-zinc-800 dark:text-white"
+                        >
+
+                        <p class="mt-1 text-xs text-zinc-500">
+                            El número de socio se asigna automáticamente al registrar.
+                        </p>
 
                         @error('numeroSocio')
                             <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -188,8 +196,9 @@
                         <input
                             type="date"
                             wire:model="fechaIngreso"
-                            readonly
-                            class="w-full rounded-xl border border-zinc-300 bg-zinc-100 px-4 py-3 text-zinc-900 dark:border-zinc-600 dark:bg-zinc-800 dark:text-white"
+                            min="2026-01-01"
+                            max="{{ now('America/La_Paz')->toDateString() }}"
+                            class="w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-zinc-900 dark:border-zinc-600 dark:bg-zinc-800 dark:text-white"
                         >
                         <p class="mt-1 text-xs text-zinc-500">
                             Fecha asignada automáticamente por el sistema.
@@ -400,15 +409,6 @@
                                         >
                                             Inactivar
                                         </button>
-                                    @elseif ($afiliado->estado === 'INACTIVO')
-                                        <button
-                                            type="button"
-                                            wire:click="solicitarReactivacion({{ $afiliado->id }})"
-                                            class="font-semibold text-blue-600 hover:underline"
-                                        >
-                                            Reactivar
-                                        </button>
-                                    @endif
                                     @else
                                         <span class="text-xs text-zinc-400">
                                             Solo consulta
